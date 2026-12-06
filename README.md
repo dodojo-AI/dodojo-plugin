@@ -5,7 +5,7 @@ teaches Claude how to use it.
 
 - **MCP connector** — the dodojo Streamable HTTP MCP server at
   `https://www.dodojo.ai/api/mcp`, authorized with OAuth 2.1
-  (authorization code + PKCE S256). Nineteen tools: eleven read-only, eight write.
+  (authorization code + PKCE S256). 24 tools: twelve read-only, twelve write.
 - **Skill** — routing and safety instructions: which tool answers which request,
   how to write a memory that is still findable months later, and the boundaries
   the skill must not cross (encrypted and Only-Me memories are never claimed to
@@ -28,7 +28,7 @@ database connection.
 
 - Save text, links, images, documents and audio into your private space
 - Find things by keyword, including text inside attached PDFs, slide decks
-  and spreadsheets, and by meaning when you have turned that setting on
+  and spreadsheets
 - Read what a memory said before it was changed, and act on the annotations you
   left on an attached document
 - Organize memories into collections, set reminders, and send yourself a

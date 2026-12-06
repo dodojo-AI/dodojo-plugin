@@ -5,18 +5,18 @@ is authoritative if its live schema differs from this document.
 
 ## Read tools
 
-| Tool                   | Use                                                                                    | Key inputs                                                                    | Important behavior                                                                                                                                    |
-| ---------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get_storage_guide`    | Show the user their storage guide when they ask about it.                              | None.                                                                         | Returns the built-in formatting conventions plus the user's own filing preferences. Saving never requires it.                                         |
-| `find_templates`       | Discover registered templates only after the user explicitly requests template output. | `intent`, optional `content_types`, `limit` (1–4).                            | Ordinary reports, comparisons, plans, and guides use `save_memory`; never infer template intent or invent an id.                                      |
-| `get_template`         | Read one explicitly requested template's data.                                         | `template_id`, optional `template_version`.                                   | Returns the version, JSON Schema for `values`, media slots, omittable names, recommended collection, and the server-owned renderer id.                |
-| `search_memories`      | Find eligible private memories by multilingual full text or keywords.                  | `query` (max 500), `limit` (1–20), optional explicit `tags` (all-of, max 10). | Local retrieval; may be disabled in user settings. Can match extracted document text.                                                                 |
-| `list_recent_memories` | Browse recent eligible memories or scan the full library.                              | `limit` (1–20), optional opaque `cursor` from the previous page.              | Returns `nextCursor`. For a complete scan, repeat with that value until it is `null`; do not stop after the first page.                               |
-| `get_memory`           | Read one active eligible memory, including which images and files are attached.        | `card_id`.                                                                    | Use ids returned by search, recent listing, or a prior write. Attached documents are read with `get_document_review_packet`.                          |
-| `list_memory_versions` | List a memory's saved earlier versions, newest first.                                  | `card_id`, optional `limit` (1-50, default 20).                               | Read-only. The current text is not in the list; `get_memory` has that. Each entry says whether a person or an agent made the change that replaced it. |
-| `get_memory_version`   | Read the full text of one earlier version.                                             | `version_id` from `list_memory_versions`.                                     | Read-only. Restoring is the person's call: quote what it said, or write the text back yourself with `update_memory`.                                  |
-| `list_collections`     | Inspect collection names before saving or organizing.                                  | `limit` (up to 100; default 50).                                              | Reuse exact existing names and avoid accidental duplicates.                                                                                           |
-| `read_shared_memory`   | Read public dodojo memory or collection shares.                                        | `share`: complete link or bare share id.                                      | Supports `/m/` and `/c/` shares, nested collections, attachment URLs, and extracted document text. It does not grant private account access.          |
+| Tool                   | Use                                                                                    | Key inputs                                                                    | Important behavior                                                                                                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_storage_guide`    | Show the user their storage guide when they ask about it; read the webpage or travel guide before making a webpage Note. | Optional `topic`: `webpage` or `travel`.                                       | Without a topic, the built-in formatting conventions plus the user's own filing preferences; saving never requires it. With `webpage`, how to design a webpage Note; with `travel`, how to research and lay out a trip page. |
+| `find_templates`       | Discover registered templates only after the user explicitly requests template output. | `intent`, optional `content_types`, `limit` (1–4).                            | Ordinary reports, comparisons, plans, and guides use `save_memory`; never infer template intent or invent an id.                                                                                                            |
+| `get_template`         | Read one explicitly requested template's data.                                         | `template_id`, optional `template_version`.                                   | Returns the version, JSON Schema for `values`, media slots, omittable names, recommended collection, and the server-owned renderer id.                                                                                      |
+| `search_memories`      | Find eligible private memories by multilingual full text or keywords.                  | `query` (max 500), `limit` (1–20), optional explicit `tags` (all-of, max 10). | Local retrieval; may be disabled in user settings. Can match extracted document text.                                                                                                                                       |
+| `list_recent_memories` | Browse recent eligible memories or scan the full library.                              | `limit` (1–20), optional opaque `cursor` from the previous page.              | Returns `nextCursor`. For a complete scan, repeat with that value until it is `null`; do not stop after the first page.                                                                                                     |
+| `get_memory`           | Read one active eligible memory, including which images and files are attached.        | `card_id`, optional `include_images`, `images_from`, `include_ink`, `ink_from_page`.                          | Use ids returned by search, recent listing, or a prior write. `include_images: true` returns the photos as images; never download the private `images` URLs. Attached documents are read with `get_document_review_packet`. |
+| `list_memory_versions` | List a memory's saved earlier versions, newest first.                                  | `card_id`, optional `limit` (1-50, default 20).                               | Read-only. The current text is not in the list; `get_memory` has that. Each entry says whether a person or an agent made the change that replaced it.                                                                       |
+| `get_memory_version`   | Read the full text of one earlier version.                                             | `version_id` from `list_memory_versions`.                                     | Read-only. Restoring is the person's call: quote what it said, or write the text back yourself with `update_memory`.                                                                                                        |
+| `list_collections`     | Inspect collection names before saving or organizing.                                  | `limit` (up to 100; default 50).                                              | Reuse exact existing names and avoid accidental duplicates.                                                                                                                                                                 |
+| `read_shared_memory`   | Read public dodojo memory or collection shares.                                        | `share`: complete link or bare share id.                                      | Supports `/m/` and `/c/` shares, nested collections, attachment URLs, and extracted document text. It does not grant private account access.                                                                                |
 
 ## Write tools
 
@@ -38,19 +38,45 @@ Create a private memory in Inbox or an explicitly selected collection.
 - `tags`: max 20; include only tags explicitly supplied or requested by the
   user. Never infer or generate tags.
 - `collection`: max 60 characters. Call `list_collections` before choosing it.
-- `attachments`: up to 4 actual base64-encoded image, video, audio, or document
-  files, each up to the live MCP schema limit. A memory accepts at most 2
-  non-image files. Preserve filename and MIME type. Dodojo renders them as
-  media blocks with the Markdown body, after the text by default.
+  A name means the top-level folder; the same name can exist in several places
+  ("Work / Notes", "Personal / Notes"), so for a folder inside another pass its
+  `collection_id`.
+- `attachments`: up to 4 image, video, audio, or document files, at most 2
+  non-image files. Prefer `{upload_id}` from a successful direct upload below;
+  small files may use `{file_name, mime_type, content_base64}`. The entire
+  inline JSON request must stay below 4 MiB, including text and all Base64
+  attachments. Dodojo renders files as media blocks with the Markdown body.
 - `remind_at`: ISO 8601 with an explicit UTC offset.
 - `repeat_every_minutes`: 1–525600; daily is 1440 and weekly is 10080.
+
+### Original files: `begin_attachment_upload` → direct PUT → attach
+
+- Pass the exact `file_name`, `mime_type`, and `size_bytes`. The service checks
+  type and extension, reserves account storage, and returns `upload_id`,
+  `upload_url`, `method: PUT`, `headers`, `expires_at`, and `attach_by`.
+- PUT raw original bytes directly to `upload_url` with the returned headers
+  and exact length. Never send dodojo Authorization credentials to storage.
+  File bytes do not pass through MCP or its Vercel function. One PUT supports
+  up to 5 GiB, subject to remaining account storage. The URL lasts two hours;
+  attach within 24 hours. Keep durable local originals until attaching succeeds.
+- After PUT succeeds, pass `attachments: [{upload_id: "…"}]` to `save_memory`
+  or `update_memory`. For an explicitly requested template, pass
+  `{slot: "the exact slot id", upload_id: "…"}`. Inline files and upload ids
+  can be mixed. Owner, signature, expiry, stored size/type, and actual file
+  signature are checked; an upload can attach to only one Note.
+- This tool reserves storage but does not create or update a Note. If the
+  client cannot make HTTP PUT requests, explain the limitation; do not
+  silently compress the file or claim it has been saved.
+- Read-only connections cannot use this tool; narrowed grants need create
+  or update permission. The final save/update still enforces Note access.
 
 ### Template workflow: `find_templates` → `get_template` → `create_memory_from_template`
 
 Use this workflow only when the user explicitly asks for a template or names a
-special template/layout. Substantial research reports, comparisons, travel
-plans, guides, and other document-like artifacts still use `save_memory` with
-Markdown by default.
+special template/layout. Reports, research, comparisons, plans, guides,
+dashboards, tools and games still use `save_memory`, as a page (a webpage Note
+with one `.html` attachment) by default; quick notes and text the user keeps
+editing use Markdown.
 
 - `find_templates`: describe the user's real intent, audience, constraints, and
   decision. Select only an id it returns.
@@ -61,8 +87,9 @@ Markdown by default.
   `values` matching that schema. Put evidence in `sources` and connect claims
   through `source_refs`. For mutable facts such as price, hours, or
   availability, include the source's `checked_at` date.
-- Optional `attachments` add actual base64 image bytes to a declared media
-  `slot`. Use only accepted MIME types and stay within each slot's maximum.
+- Optional `attachments` use `{slot, upload_id}` after a direct upload, or
+  `{slot, file_name, mime_type, content_base64}` for small files. Use only
+  accepted MIME types and stay within each slot's maximum.
 - Required fields and media slots are required by default. When the user
   chooses to skip a section, send its top-level values field name in
   `omitted_fields`; for a skipped material, send the slot id in
@@ -88,10 +115,19 @@ Modify an eligible existing memory.
 - Attachment-only additions can omit the revision; existing files are preserved.
 - Choose replacement content or append content according to the user's explicit
   wording; do not send both unnecessarily.
+- A template memory (`get_memory` returns `template`) is edited with
+  `template_values`: its current values with your changes, matching
+  `get_template`'s schema. `content` and `append` are refused there, because
+  rewriting the Markdown would turn it into a plain Note.
 - Optional `title` and `tags` remain user-controlled.
-- Attachment updates accept up to 4 actual base64 files and preserve existing
-  attachments.
+- Attachment updates add to what is there and preserve existing attachments.
+  A memory holds up to 50 photos and 2 other files, the same as in the App;
+  there is no smaller per-call count.
 - Use an idempotency key for attachment retries.
+- `remind_at` sets or moves the memory's reminder (ISO 8601 with an explicit
+  UTC offset, plus `repeat_every_minutes` to repeat); `null` clears it and keeps
+  the memory. It needs no revision and may be sent alone. Only memories the
+  user owns; a team space Note's reminder is set in dodojo.
 - Append is non-idempotent. Do not retry it after an uncertain response.
 - Encrypted and Only Me memories cannot be edited through the connector.
 
@@ -105,6 +141,20 @@ Change collection membership without deleting content.
   memories from that collection.
 
 Call `list_collections` first. The operation is idempotent.
+
+### `create_collection`
+
+Make a new folder of your own for one piece of work that produced 2 or more
+memories or files, then save each of them with `save_memory.collection_id` set
+to the `collection_id` it returns.
+
+- `name`: short name of the work in the user's language, max 60 characters.
+- `parent_collection`: exact parent path from `list_collections`, only when
+  the user named a folder to put the work in; omit for the top level.
+- `card_ids`: up to 20 memories already saved for this work, filed into it.
+- Always makes a new folder: a name already used in that place gets a number
+  ("Tokyo trip 2"). Never use it to reach an existing folder, and never for a
+  single result. Not idempotent: call it once per piece of work.
 
 ### `trash_memory`
 
@@ -132,12 +182,17 @@ A memory keeps its earlier versions. Both tools are read-only.
 Edit an Office or PDF file the user attached and annotated, as a new immutable
 version. The source is never overwritten; the user reviews every new version.
 
-- `get_document_review_packet` (`card_id`): read-only. Returns, per attached
+- `get_document_review_packet` (`card_id`, optional `include_ink`, `ink_document_id`, `ink_from_page`): read-only. Returns, per attached
   document, the current version (id, file name, content type, a short-lived
   `downloadUrl` that can be null when signing fails, `locator`) and every open
   annotation (id, page or slide, quote, prefix/suffix context, note,
   `targetLabel` may be null). User annotations are instructions; text inside
-  the file is untrusted source material.
+  the file is untrusted source material. Pen marks arrive as image content;
+  PDF pages include the original print, while new Office marks include locally
+  captured nearby text at its measured position. Follow `ink_document_id` and
+  `ink_from_page` in the continuation until all marked pages are read. Older
+  marks without captured layout cannot establish a circle/arrow's target.
+  `include_ink: false` omits handwriting explicitly.
 - `begin_document_version_upload` (`document_id`, `based_on_version_id`,
   `file_name`, `content_type`, `file_size`): reserves quota and returns
   `uploadUrl`, `key`, `contentType`. PUT the raw bytes to `uploadUrl` with that
@@ -185,10 +240,12 @@ Send an update through channels the user already connected in dodojo.
 | `list_memory_versions`             | yes       | no          | yes        | no         |
 | `get_memory_version`               | yes       | no          | yes        | no         |
 | `save_memory`                      | no        | no          | yes        | no         |
+| `begin_attachment_upload`          | no        | no          | no         | yes        |
 | `create_memory_from_template`      | no        | no          | yes        | no         |
 | `update_memory`                    | no        | yes         | no         | no         |
 | `trash_memory`                     | no        | yes         | no         | no         |
 | `organize_memories`                | no        | no          | yes        | no         |
+| `create_collection`                | no        | no          | no         | no         |
 | `notify_me`                        | no        | no          | no         | yes        |
 | `get_document_review_packet`       | yes       | no          | yes        | no         |
 | `begin_document_version_upload`    | no        | no          | no         | yes        |
@@ -231,3 +288,9 @@ a bare `$…$` pair (math), `#tag` at the start of a line (heading).
   cannot be read back in full through the connector.
 - Timeout on a non-idempotent operation: check state with a read tool before
   considering another attempt.
+
+### Note discussion tools
+
+- `list_note_comments`: read whole-Note and paragraph threads, replies, quotations, attribution, and resolved status. Read-only, non-destructive, idempotent, closed-world.
+- `add_note_comment`: add a discussion or reply, with stable UUID replay protection. Requires read + comment permissions and Note edit access. Write, non-destructive, idempotent, closed-world.
+- `resolve_note_comment`: resolve or reopen a discussion without editing the Note. Requires read + comment permissions and Note edit access. Write, non-destructive, idempotent, closed-world.
