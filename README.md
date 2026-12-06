@@ -5,7 +5,7 @@ teaches Claude how to use it.
 
 - **MCP connector** — the dodojo Streamable HTTP MCP server at
   `https://www.dodojo.ai/api/mcp`, authorized with OAuth 2.1
-  (authorization code + PKCE S256). 24 tools: twelve read-only, twelve write.
+  (authorization code + PKCE S256). 25 tools: thirteen read-only, twelve write.
 - **Skill** — routing and safety instructions: which tool answers which request,
   how to write a memory that is still findable months later, and the boundaries
   the skill must not cross (encrypted and Only-Me memories are never claimed to

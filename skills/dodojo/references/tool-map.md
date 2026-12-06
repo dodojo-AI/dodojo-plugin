@@ -15,6 +15,7 @@ is authoritative if its live schema differs from this document.
 | `get_memory`           | Read one active eligible memory, including which images and files are attached.        | `card_id`, optional `include_images`, `images_from`, `include_ink`, `ink_from_page`.                          | Use ids returned by search, recent listing, or a prior write. `include_images: true` returns the photos as images; never download the private `images` URLs. Attached documents are read with `get_document_review_packet`. |
 | `list_memory_versions` | List a memory's saved earlier versions, newest first.                                  | `card_id`, optional `limit` (1-50, default 20).                               | Read-only. The current text is not in the list; `get_memory` has that. Each entry says whether a person or an agent made the change that replaced it.                                                                       |
 | `get_memory_version`   | Read the full text of one earlier version.                                             | `version_id` from `list_memory_versions`.                                     | Read-only. Restoring is the person's call: quote what it said, or write the text back yourself with `update_memory`.                                                                                                        |
+| `read_webpage_source`  | Read a webpage Note's page as text, with the versionId to revise it from.              | `card_id`.                                                                    | Then send the whole edited page back with `update_memory` `page_html` and `page_version_id`.                                                                                                                                |
 | `list_collections`     | Inspect collection names before saving or organizing.                                  | `limit` (up to 100; default 50).                                              | Reuse exact existing names and avoid accidental duplicates.                                                                                                                                                                 |
 | `read_shared_memory`   | Read public dodojo memory or collection shares.                                        | `share`: complete link or bare share id.                                      | Supports `/m/` and `/c/` shares, nested collections, attachment URLs, and extracted document text. It does not grant private account access.                                                                                |
 
@@ -43,9 +44,14 @@ Create a private memory in Inbox or an explicitly selected collection.
   `collection_id`.
 - `attachments`: up to 4 image, video, audio, or document files, at most 2
   non-image files. Prefer `{upload_id}` from a successful direct upload below;
-  small files may use `{file_name, mime_type, content_base64}`. The entire
+  small files may use `{file_name, mime_type, content_base64}`. A webpage's
+  `.html` (or a `.md`, `.txt`, `.csv`, `.json` or `.svg` file) goes as
+  `{file_name, content_text}`: its text as it is, never base64. The entire
   inline JSON request must stay below 4 MiB, including text and all Base64
   attachments. Dodojo renders files as media blocks with the Markdown body.
+  For a page, the reply ends with a page check when it finds anything to fix
+  (a blocked host, `localStorage`, `100vh`, `position: fixed`, a missing
+  `color-scheme` or `dodojo-page-id`): fix it with `update_memory` `page_html`.
 - `remind_at`: ISO 8601 with an explicit UTC offset.
 - `repeat_every_minutes`: 1–525600; daily is 1440 and weekly is 10080.
 
@@ -123,6 +129,13 @@ Modify an eligible existing memory.
 - Attachment updates add to what is there and preserve existing attachments.
   A memory holds up to 50 photos and 2 other files, the same as in the App;
   there is no smaller per-call count.
+- Revise a webpage Note's page with `page_html`: the whole revised `.html` as
+  text, which replaces the page in the same Note as a new version (the earlier
+  one stays in its history). Read it first with `read_webpage_source` and pass
+  its `versionId` as `page_version_id`; if the page changed since, nothing is
+  replaced. Keep its `dodojo-page-id` and `data-dodojo-key` names so what the
+  person entered carries over. Never attach a second `.html` to revise a page.
+  `content`, `title` and `cover` may go in the same call.
 - Use an idempotency key for attachment retries.
 - `remind_at` sets or moves the memory's reminder (ISO 8601 with an explicit
   UTC offset, plus `repeat_every_minutes` to repeat); `null` clears it and keeps
@@ -248,6 +261,7 @@ Send an update through channels the user already connected in dodojo.
 | `create_collection`                | no        | no          | no         | no         |
 | `notify_me`                        | no        | no          | no         | yes        |
 | `get_document_review_packet`       | yes       | no          | yes        | no         |
+| `read_webpage_source`              | yes       | no          | yes        | no         |
 | `begin_document_version_upload`    | no        | no          | no         | yes        |
 | `complete_document_version_upload` | no        | no          | yes        | no         |
 
